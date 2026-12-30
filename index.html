@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a1a1c" />
+  <link rel="icon" href="data:," />
+  <title>Nhà bít đốc 5 gian Bắc Bộ — Giải phẫu 3D khung gỗ và quy trình lắp dựng 18 bước</title>
+  <link rel="stylesheet" href="./styles.css?v=bitdoc6" />
+  <!-- Tải song song ngay từ đầu: mô hình, bảng thông tin và các mô-đun, không chờ app.js chạy mới bắt đầu tải.
+       Địa chỉ (kể cả ?v=…) phải trùng với chỗ app.js gọi; danh sách three lấy từ: node scripts/build_static.mjs --preload -->
+  <link rel="preload" as="fetch" crossorigin href="./assets/models/nha-bit-doc-5-gian.glb.gz?v=bitdoc6" />
+  <link rel="preload" as="fetch" crossorigin href="./assets/models/model-info.json?v=bitdoc6" />
+  <link rel="modulepreload" href="./vendor/three/build/three.module.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/controls/OrbitControls.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/loaders/GLTFLoader.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/EffectComposer.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/MaskPass.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/OutlinePass.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/OutputPass.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/Pass.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/RenderPass.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/ShaderPass.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/shaders/CopyShader.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/shaders/OutputShader.js" />
+  <link rel="modulepreload" href="./vendor/three/examples/jsm/utils/BufferGeometryUtils.js" />
+  <link rel="modulepreload" href="./assembly.js?v=bitdoc6" />
+  <link rel="modulepreload" href="./part-names.js" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="loading-box">
+      <div class="loading-emblem">榫</div>
+      <div class="loading-title">ĐẠI MỘC TÁC NHÀ BÍT ĐỐC 5 GIAN</div>
+      <div id="loadingStatus" class="loading-sub">Đang nạp 2.437 cấu kiện từ Cau_kien_nha_bit_doc_5_gian.fbx...</div>
+      <div class="loading-bar"><div id="loadingFill" class="loading-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="page-header">
+    <div class="header-left">
+      <span class="brand-seal">DS</span>
+      <div class="brand-text">
+        <span class="brand-name">Di Sản Số · R&amp;D</span>
+        <span class="brand-sub">disansohoa.com</span>
+      </div>
+    </div>
+    <div class="header-center">
+      <h1 class="main-title">ĐẠI MỘC TÁC NHÀ BÍT ĐỐC 5 GIAN</h1>
+      <span class="sub-badge">6 bộ vì · 5 gian · hai tầng mái · 2.437 cấu kiện</span>
+    </div>
+    <div class="header-right">
+      <button id="btnThuocTam" class="hdr-link" type="button">Thông số<span class="hide-sm"> &amp; hệ cos</span></button>
+      <button id="btnGuideTop" class="hdr-link" type="button">Hướng dẫn<span class="hide-sm"> thao tác</span></button>
+    </div>
+  </header>
+
+  <!-- Main 3D Viewport -->
+  <main id="viewport" class="viewport">
+    <canvas id="webglCanvas"></canvas>
+
+    <!-- Left Collapsible Settings Drawer (modeled after nanchansi.moonstone.fun) -->
+    <button id="btnToggleLeft" class="drawer-tab left-tab hidden" type="button" title="Mở bảng thiết lập">
+      Thiết lập ▶
+    </button>
+
+    <!-- Chế độ phóng to cho điện thoại: toàn màn hình + khoá xoay ngang (hiện ở màn hình hẹp) -->
+    <button id="btnImmersive" class="drawer-tab immersive-btn" type="button" title="Phóng to toàn màn hình; trên điện thoại sẽ xoay ngang để khung nhìn rộng hơn">⛶ Phóng to</button>
+    <div id="rotateHint" class="rotate-hint hidden" aria-live="polite">↻ Xoay ngang điện thoại để khung nhìn rộng hơn</div>
+
+    <aside id="leftPanel" class="inspect-panel">
+      <div class="panel-head">
+        <button id="btnCollapseLeft" class="collapse-btn" type="button">◀ Thiết lập hiển thị</button>
+        <span id="partCounter" class="part-counter">2.437 cấu kiện</span>
+      </div>
+
+      <div class="panel-scroll">
+        <button id="btnOpenGuide" class="ctrl-btn" type="button">Hướng dẫn thao tác</button>
+        <button id="btnResetView" class="ctrl-btn" type="button">🔄 Đặt lại toàn bộ &amp; Ghép khít</button>
+
+        <button id="btnAutoRotate" class="ctrl-btn" type="button">
+          Tự động xoay: <span id="lblAutoRotate" class="state-off">Tắt</span>
+        </button>
+
+        <!-- Chế độ đồ hoạ: "Nhẹ" cho điện thoại (không bóng đổ, không nét cạnh), "Đầy đủ" cho máy tính -->
+        <button id="btnGfx" class="ctrl-btn" type="button" title="Đổi chế độ đồ hoạ rồi nạp lại trang">
+          Đồ hoạ: <span id="lblGfx" class="state-on">Đầy đủ</span>
+        </button>
+
+        <!-- Projection & 6 Orthographic Architectural Views -->
+        <button id="btnProjection" class="ctrl-btn" type="button">
+          Hệ chiếu: <span id="lblProjection" class="state-on">Phối cảnh</span>
+        </button>
+        <div id="orthoGrid" class="ortho-grid hidden">
+          <button data-ortho="vi1" class="ortho-btn active" type="button" title="Nhìn ngang nhà từ đầu hồi phía vì 1 (+Z)">Mặt hồi</button>
+          <button data-ortho="tien" class="ortho-btn" type="button" title="Mặt đứng dọc nhà, nhìn từ phía mái phải (+X)">Mái phải</button>
+          <button data-ortho="dinh" class="ortho-btn" type="button" title="Mặt bằng mái nhìn từ đỉnh">Đỉnh</button>
+          <button data-ortho="vi2" class="ortho-btn" type="button" title="Nhìn ngang nhà từ đầu hồi phía vì 6 (−Z)">Hồi kia</button>
+          <button data-ortho="hau" class="ortho-btn" type="button" title="Mặt đứng dọc nhà, nhìn từ phía mái trái (−X)">Mái trái</button>
+          <button data-ortho="day" class="ortho-btn" type="button" title="Nhìn từ nền ngước lên">Đáy</button>
+        </div>
+
+        <!-- Isolate Mode -->
+        <button id="btnIsolate" class="ctrl-btn" type="button" disabled>
+          Hiển thị độc lập: <span id="lblIsolate" class="state-off">Tắt</span>
+        </button>
+
+        <!-- Outline Settings -->
+        <button id="btnOutline" class="ctrl-btn" type="button">
+          Viền nổi cấu kiện: <span id="lblOutline" class="state-on">Bật</span>
+        </button>
+        <div id="outlineSub" class="sub-controls">
+          <div class="sub-row">
+            <label for="inpOutlineColor">Màu viền</label>
+            <input id="inpOutlineColor" type="color" value="#ffffff" />
+          </div>
+          <div class="sub-row">
+            <label for="inpOutlineThick">Độ dày</label>
+            <input id="inpOutlineThick" type="range" min="0.5" max="5" step="0.1" value="1.6" />
+            <span id="valOutlineThick" class="num-pill">1.6</span>
+          </div>
+          <div class="sub-row">
+            <label for="inpOutlineGlow">Độ sáng</label>
+            <input id="inpOutlineGlow" type="range" min="0.5" max="8" step="0.1" value="3.2" />
+            <span id="valOutlineGlow" class="num-pill">3.2</span>
+          </div>
+        </div>
+
+        <!-- Ghost Transparency Settings -->
+        <button id="btnGhost" class="ctrl-btn" type="button">
+          Xuyên thấu ngữ cảnh: <span id="lblGhost" class="state-on">Bật</span>
+        </button>
+        <div id="ghostSub" class="sub-controls">
+          <div class="sub-row">
+            <label for="inpGhostAlpha">Độ mờ</label>
+            <input id="inpGhostAlpha" type="range" min="0.03" max="0.55" step="0.01" value="0.10" />
+            <span id="valGhostAlpha" class="num-pill">0.10</span>
+          </div>
+        </div>
+
+        <!-- Texture vs Clay Mode -->
+        <button id="btnMaterialMode" class="ctrl-btn" type="button">
+          Chất liệu: <span id="lblMaterialMode" class="state-on">Màu gốc của tệp</span>
+        </button>
+        <div id="claySub" class="sub-controls hidden">
+          <div class="sub-row">
+            <label for="inpClayColor">Màu đất sét</label>
+            <input id="inpClayColor" type="color" value="#e4dfd5" />
+          </div>
+        </div>
+
+        <!-- Selection Mode -->
+        <button id="btnSelectMode" class="ctrl-btn" type="button">
+          Chế độ chọn: <span id="lblSelectMode" class="state-on">Đơn lẻ</span>
+        </button>
+
+        <!-- UPGRADE 1: Staged Carpentry Disassembly & Smooth Re-assembly (Explode) -->
+        <div class="feature-box">
+          <div class="feature-head">
+            <span>Lắp ghép &amp; Bóc tách mộng</span>
+            <span id="valExplode" class="num-pill">0%</span>
+          </div>
+          <button id="btnBuildOpen" class="mini-btn full-loop-btn build-open-btn" type="button">🏗 Diễn hoạt quy trình lắp dựng (18 bước)</button>
+          <input id="inpExplode" type="range" min="0" max="100" step="1" value="0" class="full-range" />
+          <div class="feature-actions">
+            <button id="btnResetExplode" class="mini-btn assemble-highlight" type="button">🔗 Ghép khít lại</button>
+            <button id="btnStepExplode" class="mini-btn" type="button">🔧 Tách xem mộng</button>
+          </div>
+          <button id="btnPlayExplode" class="mini-btn full-loop-btn" type="button">▶ Tự động diễn hoạt Tháo ⇄ Lắp</button>
+        </div>
+
+        <!-- UPGRADE 2: GPU Section Cut through Column & Mortise Core -->
+        <div class="feature-box">
+          <div class="feature-head">
+            <span>Bổ mặt cắt qua tim vì / tim cột</span>
+          </div>
+          <select id="selSectionMode" class="ctrl-select">
+            <option value="none">Không cắt (nguyên khối)</option>
+            <!-- các mặt cắt lập từ lưới cột của mô hình khi nạp (app.js → buildSectionModes) -->
+          </select>
+          <div id="sectionOffsetRow" class="sub-row hidden" style="margin-top:6px;">
+            <label for="inpSectionOffset">Dịch mặt cắt</label>
+            <input id="inpSectionOffset" type="range" min="-4.5" max="4.5" step="0.01" value="0" />
+            <span id="valSectionOffset" class="num-pill">0.00m</span>
+          </div>
+        </div>
+
+        <!-- Category Filter Tree -->
+        <button id="btnToggleFilter" class="ctrl-btn filter-trigger" type="button">
+          Lọc phân loại cấu kiện (37 nhóm) ▾
+        </button>
+        <div id="filterMenu" class="filter-menu hidden">
+          <div class="filter-toolbar">
+            <button id="btnClearSelection" class="mini-btn" type="button">Bỏ chọn tất cả</button>
+          </div>
+          <div id="categoryTree" class="category-tree"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Top-Right Dynamic Component / Joint Info Card -->
+    <section id="infoCard" class="info-card hidden" aria-live="polite">
+      <div class="info-top">
+        <div>
+          <span id="infoCat" class="info-badge">Cấu kiện</span>
+          <h2 id="infoTitle" class="info-title">Tên cấu kiện</h2>
+        </div>
+        <button id="btnCloseInfo" class="icon-close" type="button" title="Bỏ chọn (Chuột phải ra nền)">✕</button>
+      </div>
+      <div id="infoDims" class="info-dims"></div>
+      <div id="infoJointBox" class="info-joint-box">
+        <span class="joint-label">Cấu tạo Mộng &amp; Liên kết:</span>
+        <p id="infoJoint"></p>
+      </div>
+      <p id="infoDesc" class="info-desc"></p>
+      <div class="info-actions">
+        <button id="btnInfoAssembleToggle" class="action-pill assemble" type="button">🔧 Tách xem mộng</button>
+        <button id="btnFocusSelected" class="action-pill primary" type="button">🔍 Phóng cận cảnh</button>
+        <button id="btnIsolateQuick" class="action-pill" type="button">🎯 Tách độc lập</button>
+      </div>
+    </section>
+
+    <!-- Prominent Floating Assembly / Disassembly Control Bar -->
+    <div id="assemblyDock" class="assembly-dock" role="toolbar" aria-label="Điều khiển lắp ghép cấu kiện">
+      <button id="btnDockBuild" class="dock-btn build-entry" type="button" title="Diễn hoạt dựng nhà theo đúng 18 bước: chân tảng → bẩy vào cột quân → cột cái → cột quân → xà nách → xà dọc → đấu, câu đầu → con chồng → hoành → tàu mái → hoành gộp → rui, mè → nêm">
+        🏗 Quy trình lắp dựng 18 bước
+      </button>
+      <button id="btnDockAssemble" class="dock-btn active-assembled" type="button" title="Đóng chốt &amp; ghép khít toàn bộ cấu kiện vào đúng hốc mộng (Phím G)">
+        ✓ Đang ghép khít (0%)
+      </button>
+      <button id="btnDockExplode" class="dock-btn" type="button" title="Rút chốt gỗ &amp; tách rời các cấu kiện để soi lưỡi mộng ẩn (Phím G)">
+        🔧 Tách rời xem mộng
+      </button>
+      <button id="btnDockShowAll" class="dock-btn reset-all hidden" type="button" title="Thoát chế độ tách độc lập / mặt cắt và hiện lại đầy đủ cấu kiện">
+        🌐 Hiện đủ toàn nhà (2.437)
+      </button>
+    </div>
+
+    <!-- Bảng điều khiển Quy trình lắp dựng (thay dải thẻ chuyên đề khi đang diễn hoạt) -->
+    <section id="buildPanel" class="build-panel hidden" aria-label="Quy trình lắp dựng nhà bít đốc 5 gian">
+      <div class="build-transport">
+        <button id="btnBuildPrev" class="bp-btn" type="button" title="Về đầu bước / lùi một bước (←)">⏮</button>
+        <button id="btnBuildPlay" class="bp-btn primary" type="button" title="Chạy / tạm dừng (Space)">⏸ Tạm dừng</button>
+        <button id="btnBuildNext" class="bp-btn" type="button" title="Sang bước sau (→)">⏭</button>
+        <button id="btnBuildRestart" class="bp-btn" type="button" title="Dựng lại từ bước 1">↺</button>
+        <input id="inpBuildTime" class="build-range" type="range" min="0" max="1000" step="1" value="0" aria-label="Thời gian lắp dựng" />
+        <span id="valBuildStep" class="num-pill">Bước 1/18</span>
+        <span id="buildCount" class="num-pill">0 cấu kiện</span>
+        <select id="selBuildSpeed" class="bp-select" title="Tốc độ diễn hoạt" aria-label="Tốc độ">
+          <option value="0.5">0,5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <button id="btnBuildFollow" class="bp-btn on" type="button" title="Máy quay tự bay tới vị trí đang lắp ở mỗi bước">🎥 Máy quay bám bước</button>
+        <button id="btnBuildExit" class="bp-btn exit" type="button" title="Thoát, hiện lại toàn nhà ghép khít">✕ Thoát</button>
+      </div>
+      <div id="buildChips" class="build-chips"></div>
+      <div class="build-caption" aria-live="polite">
+        <div class="build-cap-head">
+          <span id="buildStepNo" class="build-no">1</span>
+          <h3 id="buildTitle" class="build-title"></h3>
+        </div>
+        <p id="buildAction" class="build-action"></p>
+        <p id="buildRule" class="build-rule"></p>
+        <p id="buildDesc" class="build-desc"></p>
+      </div>
+    </section>
+
+    <!-- Right Collapsible Archival Photo Drawer (modeled after 相册 ◀ on nanchansi) -->
+    <button id="btnToggleRight" class="drawer-tab right-tab" type="button" title="Đối chiếu ảnh tư liệu thực địa Bắc Bộ">
+      ◀ Tư liệu thực địa
+    </button>
+    <aside id="rightDrawer" class="album-drawer hidden">
+      <div class="panel-head">
+        <span>Tư liệu Viện BTDT &amp; Tạp chí Kiến trúc</span>
+        <button id="btnCollapseRight" class="collapse-btn" type="button">Đóng ▶</button>
+      </div>
+      <div id="photoList" class="photo-list"></div>
+    </aside>
+
+    <!-- Bottom Carousel of 9 Curated Scholarly Structural & Joinery Cards -->
+    <section class="bottom-swiper">
+      <button id="btnPrevCards" class="swiper-arrow" type="button" aria-label="Trước">‹</button>
+      <div id="cardsViewport" class="cards-viewport">
+        <div id="cardsTrack" class="cards-track"></div>
+      </div>
+      <button id="btnNextCards" class="swiper-arrow" type="button" aria-label="Tiếp">›</button>
+      <div id="swiperDots" class="swiper-dots"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="page-footer">
+    <span>Mô hình R&amp;D Số hóa Di sản — <strong>Công ty TNHH Di Sản Số (disansohoa.com)</strong></span>
+    <span class="sep">·</span>
+    <span>Tham chiếu khảo tả: Cục Di sản Văn hóa, Viện Bảo tồn Di tích &amp; PGS.TS Trịnh Cao Tưởng</span>
+    <span class="sep">·</span>
+    <span>Cảm hứng giao diện: 月石MoonStone (南禅寺大殿大木作)</span>
+  </footer>
+
+  <!-- Modal: Operation Guide & Thước Tầm Reference -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">Hướng dẫn thao tác &amp; Khám phá Khớp mộng</h3>
+        <button id="btnCloseModal" class="icon-close" type="button">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js?v=bitdoc6"></script>
+</body>
+</html>
