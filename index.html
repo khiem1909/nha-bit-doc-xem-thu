@@ -11,8 +11,8 @@
   <meta name="description" content="Mô hình 3D nhà bít đốc 5 gian Bắc Bộ và trình tự lắp dựng 18 bước. Tác giả và chủ sở hữu: Công ty TNHH Di Sản Số (disansohoa.com). Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép." />
   <link rel="icon" type="image/png" href="./assets/images/favicon.png?v=bitdoc7" />
   <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png?v=bitdoc7" />
-  <title>Nhà bít đốc 5 gian Bắc Bộ — Giải phẫu 3D khung gỗ và quy trình lắp dựng 18 bước</title>
-  <link rel="stylesheet" href="./styles.css?v=bitdoc7" />
+  <title>Mô hình minh họa và hướng dẫn quy trình lắp ghép nhà bít đốc 5 gian · Di Sản Số</title>
+  <link rel="stylesheet" href="./styles.css?v=bitdoc9" />
   <!-- Tải song song ngay từ đầu: mô hình, bảng thông tin và các mô-đun, không chờ app.js chạy mới bắt đầu tải.
        Địa chỉ (kể cả ?v=…) phải trùng với chỗ app.js gọi; danh sách three lấy từ: node scripts/build_static.mjs --preload -->
   <link rel="preload" as="fetch" crossorigin href="./assets/models/nha-bit-doc-5-gian.glb.gz?v=bitdoc7" />
@@ -46,7 +46,8 @@
   <div id="loadingOverlay" class="loading-overlay">
     <div class="loading-box">
       <img class="loading-logo" src="./assets/images/logo-di-san-so.png?v=bitdoc7" alt="Logo Di Sản Số" width="64" height="64" />
-      <div class="loading-title">ĐẠI MỘC TÁC NHÀ BÍT ĐỐC 5 GIAN</div>
+      <div class="loading-title">Mô hình minh họa và hướng dẫn quy trình lắp ghép nhà bít đốc 5 gian</div>
+      <div class="loading-note">Tỉ lệ 1:1 · đủ 2.437 cấu kiện và toàn bộ mộng · lắp đúng trình tự 18 bước</div>
       <div id="loadingStatus" class="loading-sub">Đang nạp 2.437 cấu kiện từ Cau_kien_nha_bit_doc_5_gian.fbx...</div>
       <div class="loading-bar"><div id="loadingFill" class="loading-fill"></div></div>
       <div class="loading-owner">© 2026 Công ty TNHH Di Sản Số</div>
@@ -63,8 +64,8 @@
       </span>
     </button>
     <div class="header-center">
-      <h1 class="main-title">ĐẠI MỘC TÁC NHÀ BÍT ĐỐC 5 GIAN</h1>
-      <span class="sub-badge">6 bộ vì · 5 gian · hai tầng mái · 2.437 cấu kiện</span>
+      <h1 class="main-title">Mô hình minh họa và hướng dẫn quy trình lắp ghép nhà bít đốc 5 gian</h1>
+      <button id="btnAccuracy" class="title-note" type="button" title="Xem căn cứ về độ chính xác của mô hình và quy trình">✓ Tỉ lệ 1:1 · đủ 2.437 cấu kiện và toàn bộ mộng · lắp đúng trình tự 18 bước</button>
     </div>
     <div class="header-right">
       <button id="btnThuocTam" class="hdr-link" type="button">Thông số<span class="hide-sm"> &amp; hệ cos</span></button>
@@ -75,10 +76,13 @@
   <!-- Main 3D Viewport -->
   <main id="viewport" class="viewport">
     <canvas id="webglCanvas"></canvas>
-    <button id="btnOwnerMark" class="owner-mark" type="button" title="Bản quyền và giấy phép sử dụng">
-      <img src="./assets/images/logo-di-san-so.png?v=bitdoc7" alt="" width="16" height="16" />
-      <span>© Di Sản Số</span>
-    </button>
+    <div class="view-marks">
+      <button id="btnOwnerMark" class="owner-mark" type="button" title="Bản quyền và giấy phép sử dụng">
+        <img src="./assets/images/logo-di-san-so.png?v=bitdoc7" alt="" width="16" height="16" />
+        <span>© Di Sản Số</span>
+      </button>
+      <button id="btnAccuracyMark" class="owner-mark accuracy" type="button" title="Xem căn cứ về độ chính xác của mô hình và quy trình">✓ Tỉ lệ 1:1 · đủ mộng · đúng trình tự</button>
+    </div>
 
     <!-- Left Collapsible Settings Drawer -->
     <button id="btnToggleLeft" class="drawer-tab left-tab hidden" type="button" title="Mở bảng thiết lập">
@@ -333,6 +337,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=bitdoc7"></script>
+  <script type="module" src="./app.js?v=bitdoc8"></script>
 </body>
 </html>

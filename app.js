@@ -1231,6 +1231,29 @@ const THUOC_TAM_HTML = `
   </ul>
 `;
 
+// Căn cứ cho dòng chú thích dưới tiêu đề. Mọi số ở đây đều đo trên mô hình (xem THUOC_TAM_HTML và assembly.js);
+// đổi mô hình hay trình tự thì phải soát lại.
+const ACCURACY_HTML = `
+  <p>Trang này trình bày bản thiết kế chi tiết nhà bít đốc 5 gian của Công ty TNHH Di Sản Số. Mô hình và trình tự lắp ghép đều lấy thẳng từ bản thiết kế đó, không phác hoạ lại.</p>
+  <h4>Mô hình</h4>
+  <ul>
+    <li><strong>Tỉ lệ 1:1.</strong> Mọi cấu kiện mang kích thước thật: cột cái cao 7,00 m, cột quân cao 3,51 m, gian giữa rộng 4,36 m, bốn gian bên mỗi gian 3,03 m.</li>
+    <li><strong>Đủ 2.437 cấu kiện.</strong> Mỗi cấu kiện là một khối riêng, từ cột, xà, hoành, rui, mè đến 650 đinh gỗ và 196 nêm, chêm.</li>
+    <li><strong>Đủ mộng và lỗ mộng.</strong> Từng mối nối có hình dạng và kích thước thật, kể cả gờ thắt trong lỗ mộng và lỗ đinh.</li>
+    <li><strong>Giữ nguyên bản thiết kế.</strong> Bản trên web được chuyển trực tiếp từ tệp thiết kế: không thêm, không bớt, không vẽ lại cấu kiện nào. Màu vật liệu cũng là màu của tệp gốc.</li>
+  </ul>
+  <h4>Quy trình lắp ghép</h4>
+  <ul>
+    <li><strong>Trình tự 18 bước</strong> do Di Sản Số biên soạn theo kỹ thuật dựng nhà gỗ truyền thống, đi từ chân tảng, cột, xà nách, xà dọc, câu đầu, con chồng, hoành, tàu mái đến rui, mè và nêm.</li>
+    <li><strong>Chuyển động khớp kích thước mộng.</strong> Khoảng nâng, hạ của từng cấu kiện được đo trên mô hình: xà nách hạ 7,4 cm vào mộng thắt, xà dọc tụt 14 cm ở cột cái và 11,5 cm ở cột quân, mỗi con chồng hạ đúng bằng chiều cao nêm của nó.</li>
+    <li><strong>Đúng thứ tự đinh và nêm.</strong> Đinh gỗ cắm sau khi đặt đấu, trừ các đấu không có lỗ thông từ trên xuống. Mọi nêm chèn theo chiều ngang.</li>
+    <li><strong>Đã rà soát cả quy trình.</strong> Chương trình kiểm tra xác nhận không cấu kiện nào được đặt trước cấu kiện đỡ nó.</li>
+  </ul>
+  <p class="lic-note">Số đo chi tiết của lưới cột, cao độ và hệ mái nằm ở mục “Thông số &amp; hệ cos”.</p>
+`;
+const openAccuracy = () => openModal('Độ chính xác của mô hình và quy trình', ACCURACY_HTML);
+for (const id of ['btnAccuracy', 'btnAccuracyMark']) document.getElementById(id).onclick = openAccuracy;
+
 // Bản quyền và điều kiện sử dụng. Nội dung phải khớp với public/LICENSE.md.
 const LICENSE_HTML = `
   <div class="lic-head">
