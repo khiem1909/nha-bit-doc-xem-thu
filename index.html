@@ -6,13 +6,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1a1a1c" />
+  <!-- ghim trang ra màn hình chính của điện thoại thì mở toàn màn hình, không còn thanh của trình duyệt -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="author" content="Công ty TNHH Di Sản Số" />
   <meta name="copyright" content="© 2026 Công ty TNHH Di Sản Số. Bảo lưu mọi quyền." />
   <meta name="description" content="Mô hình 3D nhà bít đốc 5 gian Bắc Bộ và trình tự lắp dựng 18 bước. Tác giả và chủ sở hữu: Công ty TNHH Di Sản Số (disansohoa.com). Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép." />
   <link rel="icon" type="image/png" href="./assets/images/favicon.png?v=bitdoc7" />
   <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png?v=bitdoc7" />
   <title>Mô hình minh họa và hướng dẫn quy trình lắp ghép nhà bít đốc 5 gian · Di Sản Số</title>
-  <link rel="stylesheet" href="./styles.css?v=bitdoc9" />
+  <link rel="stylesheet" href="./styles.css?v=bitdoc13" />
   <!-- Tải song song ngay từ đầu: mô hình, bảng thông tin và các mô-đun, không chờ app.js chạy mới bắt đầu tải.
        Địa chỉ (kể cả ?v=…) phải trùng với chỗ app.js gọi; danh sách three lấy từ: node scripts/build_static.mjs --preload -->
   <link rel="preload" as="fetch" crossorigin href="./assets/models/nha-bit-doc-5-gian.glb.gz?v=bitdoc7" />
@@ -70,6 +74,8 @@
     <div class="header-right">
       <button id="btnThuocTam" class="hdr-link" type="button">Thông số<span class="hide-sm"> &amp; hệ cos</span></button>
       <button id="btnGuideTop" class="hdr-link" type="button">Hướng dẫn<span class="hide-sm"> thao tác</span></button>
+      <!-- bản điện thoại: mọi bảng phụ mở từ một trình đơn -->
+      <button id="btnPhoneMenu" class="hdr-link phone-only" type="button" title="Trình đơn">Trình đơn</button>
     </div>
   </header>
 
@@ -84,12 +90,14 @@
       <button id="btnAccuracyMark" class="owner-mark accuracy" type="button" title="Xem căn cứ về độ chính xác của mô hình và quy trình">✓ Tỉ lệ 1:1 · đủ mộng · đúng trình tự</button>
     </div>
 
+    <div id="gestureHint" class="gesture-hint">Kéo để xoay · chụm hai ngón để phóng to · chạm cấu kiện để xem tên</div>
+
     <!-- Left Collapsible Settings Drawer -->
     <button id="btnToggleLeft" class="drawer-tab left-tab hidden" type="button" title="Mở bảng thiết lập">
       Thiết lập ▶
     </button>
 
-    <!-- Chế độ phóng to cho điện thoại: toàn màn hình + khoá xoay ngang (hiện ở màn hình hẹp) -->
+    <!-- Toàn màn hình trên điện thoại (bật từ trình đơn): nút này chỉ hiện khi đang toàn màn hình, để thoát -->
     <button id="btnImmersive" class="drawer-tab immersive-btn" type="button" title="Phóng to toàn màn hình; trên điện thoại sẽ xoay ngang để khung nhìn rộng hơn">⛶ Phóng to</button>
     <div id="rotateHint" class="rotate-hint hidden" aria-live="polite">↻ Xoay ngang điện thoại để khung nhìn rộng hơn</div>
 
@@ -107,7 +115,7 @@
           Tự động xoay: <span id="lblAutoRotate" class="state-off">Tắt</span>
         </button>
 
-        <!-- Chế độ đồ hoạ: "Nhẹ" cho điện thoại (không bóng đổ, không nét cạnh), "Đầy đủ" cho máy tính -->
+        <!-- Chế độ đồ hoạ: "Tối ưu điện thoại" (gộp cấu kiện đứng yên, tự chỉnh chất lượng) hoặc "Đầy đủ" cho máy tính -->
         <button id="btnGfx" class="ctrl-btn" type="button" title="Đổi chế độ đồ hoạ rồi nạp lại trang">
           Đồ hoạ: <span id="lblGfx" class="state-on">Đầy đủ</span>
         </button>
@@ -337,6 +345,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=bitdoc8"></script>
+  <script type="module" src="./app.js?v=bitdoc12"></script>
 </body>
 </html>

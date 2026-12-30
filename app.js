@@ -16,21 +16,42 @@ const canvas = document.getElementById('webglCanvas');
 const viewport = document.getElementById('viewport');
 
 // ---- Thiết bị và chế độ đồ hoạ ----
-// "Nhẹ": không bóng đổ, không nét cạnh, không viền phát sáng, điểm ảnh ×1,5 — dành cho điện thoại.
-// Mặc định tự chọn theo thiết bị; người dùng đổi được ở bảng thiết lập (ghi nhớ trong trình duyệt).
+// "Nhẹ" (điện thoại): cấu kiện đang đứng yên được gộp thành vài khối lớn (mục 4b) nên mỗi khung hình chỉ còn
+// vài lượt vẽ thay vì gần 4.000; nhờ vậy điện thoại vẫn có nét cạnh, bóng đổ và độ nét cao. Máy yếu thì tự
+// hạ dần chất lượng (GFX_TIERS). Mặc định tự chọn theo thiết bị; người dùng đổi được ở bảng thiết lập.
 const GFX_KEY = 'dmt.gfx';
 const isPhoneLike = () => window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) <= 560;
 let savedGfx = null;
 try { savedGfx = localStorage.getItem(GFX_KEY); } catch { /* trình duyệt chặn bộ nhớ cục bộ */ }
 const LITE = savedGfx ? savedGfx === 'lite' : isPhoneLike();
+// Các mức chất lượng của chế độ nhẹ, từ cao xuống thấp. Bắt đầu ở mức cao nhất; đo thấy khung hình chậm thì
+// tự hạ một mức (measureFrame) và giữ mức đó cho tới khi đóng thẻ trình duyệt.
+const GFX_TIERS = [
+  { dpr: 2, edges: true, shadows: true },
+  { dpr: 2, edges: true, shadows: false },
+  { dpr: 1.5, edges: true, shadows: false },
+  { dpr: 1.25, edges: false, shadows: false },
+];
+const TIER_KEY = 'dmt.tier';
+const gfx = { tier: 0, edges: true, shadows: true, hold: 90, n: 0, sum: 0, last: 0 };
+if (LITE) {
+  try { gfx.tier = Math.max(0, Math.min(GFX_TIERS.length - 1, Number(sessionStorage.getItem(TIER_KEY)) || 0)); } catch { /* trình duyệt chặn bộ nhớ phiên */ }
+  gfx.edges = GFX_TIERS[gfx.tier].edges;
+  gfx.shadows = GFX_TIERS[gfx.tier].shadows;
+}
+// Nét cạnh rộng đúng một điểm ảnh vẽ, nên màn hình mật độ cao (điện thoại) thấy nét mảnh hơn: tô đậm bù lại
+let edgeGain = 1;
+const edgeOp = (v) => Math.min(0.9, v * edgeGain);
+// Chỉ vẽ lại khi có thay đổi: máy quay chuyển động, đang diễn hoạt, hoặc người xem vừa thao tác
+let renderFrames = 4;
+const requestRender = (n = 2) => { if (n > renderFrames) renderFrames = n; };
 // Bố cục gọn (trùng điều kiện với @media trong styles.css): bảng bên thành ngăn kéo phủ lên, không chiếm chỗ khung nhìn
 const isCompact = () => window.innerWidth <= 820 || window.innerHeight <= 480;
-// Điện thoại nằm ngang (trùng @media (max-height: 480px) and (orientation: landscape)): chú thích dồn sang cột bên phải
+// Điện thoại nằm ngang (trùng @media (max-height: 480px) and (orientation: landscape)): chú thích thành dải phụ đề ở đáy
 const isLandscapePhone = () => window.innerHeight <= 480 && window.innerWidth > window.innerHeight;
-/** Bề rộng cột bên phải đang che khung nhìn khi điện thoại nằm ngang (bảng lắp dựng hoặc thẻ thông tin). */
+/** Bề rộng cột bên phải đang che khung nhìn khi điện thoại nằm ngang (thẻ thông tin cấu kiện). */
 function sidePanelWidth() {
   if (!isLandscapePhone()) return 0;
-  if (state.build.active) return (document.getElementById('buildPanel')?.offsetWidth || 0) + 12;
   const info = document.getElementById('infoCard');
   return info && !info.classList.contains('hidden') ? info.offsetWidth + 16 : 0;
 }
@@ -65,9 +86,10 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LITE ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LITE ? GFX_TIERS[gfx.tier].dpr : 2));
 renderer.setSize(viewport.clientWidth, viewport.clientHeight);
-renderer.shadowMap.enabled = !LITE;
+if (LITE) edgeGain = Math.max(1, Math.min(2, renderer.getPixelRatio()));
+renderer.shadowMap.enabled = true; // bật / tắt bóng theo mức chất lượng bằng keyLight.castShadow
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // 2.437 cấu kiện: chỉ dựng lại bản đồ bóng khi có cấu kiện đổi vị trí / ẩn hiện
 renderer.shadowMap.autoUpdate = false;
@@ -94,7 +116,8 @@ function viewFit() {
   // bố cục gọn không có bảng hai bên nên cho mô hình chiếm bề ngang nhiều hơn
   const ref = Math.tan(THREE.MathUtils.degToRad(19)) * (isCompact() ? 1.12 : 1.45);
   const now = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * a;
-  return { fov, k: Math.max(1, Math.min(2.6, ref / now)) };
+  // điện thoại nằm ngang: màn hình thấp, cho máy quay tiến gần hơn để mô hình không quá nhỏ
+  return { fov, k: Math.max(isLandscapePhone() ? 0.9 : 1, Math.min(2.6, ref / now)) };
 }
 function fitPos(target, pos) {
   const { k } = viewFit();
@@ -102,6 +125,7 @@ function fitPos(target, pos) {
 }
 perspCam.fov = viewFit().fov;
 perspCam.position.copy(fitPos(DEFAULT_TARGET, DEFAULT_CAM_POS));
+let lastFitK = viewFit().k; // hệ số lùi máy quay đang áp dụng, để chỉnh lại khi màn hình đổi tỉ lệ
 
 const orthoFrustumH = 16;
 const orthoCam = new THREE.OrthographicCamera(
@@ -118,33 +142,45 @@ function syncCameraViewOffset() {
   const w = Math.max(1, viewport.clientWidth);
   const h = Math.max(1, viewport.clientHeight);
   const leftOpen = !document.getElementById('leftPanel')?.classList.contains('hidden');
-  const infoOpen = !document.getElementById('infoCard')?.classList.contains('hidden');
+  const infoEl = document.getElementById('infoCard');
+  const infoOpen = !!infoEl && !infoEl.classList.contains('hidden');
   const rightOpen = !document.getElementById('rightDrawer')?.classList.contains('hidden');
 
-  // Bố cục gọn: bảng bên là ngăn kéo phủ lên nên không dời tâm nhìn theo chiều ngang;
-  // phía dưới dời theo chiều cao thật của bảng lắp dựng / dải nút.
-  const compact = isCompact();
-  const buildH = document.getElementById('buildPanel')?.offsetHeight || 0;
-  const side = sidePanelWidth();
-  const padLeft = !compact && leftOpen ? 250 : 0;
-  let padRight = compact ? 0 : (rightOpen ? 320 : (infoOpen ? 365 : 0));
-  let padBottom = compact ? (state.build.active ? buildH + 12 : (window.innerHeight <= 480 ? 60 : 170)) : (state.build.active ? 232 : 156);
-  if (isLandscapePhone()) {
-    // nằm ngang: chú thích ở cột phải, phía dưới chỉ còn dải nút (khi không lắp dựng)
-    padRight = side;
-    padBottom = state.build.active ? 0 : 56;
+  // Máy tính: bảng thiết lập bên trái, thẻ thông tin / tư liệu bên phải, dải thẻ hoặc bảng lắp dựng phía dưới
+  let padLeft = leftOpen ? 250 : 0;
+  let padRight = rightOpen ? 320 : (infoOpen ? 365 : 0);
+  let padTop = 0;
+  let padBottom = state.build.active ? 232 : 156;
+  let kBottom = 0.42;
+
+  if (isCompact()) {
+    // Điện thoại: khung 3D phủ trọn màn hình, dải tiêu đề và phần điều khiển nổi lên trên.
+    // Tâm nhìn dời vào giữa phần còn trống, tính theo chiều cao thật của từng phần.
+    const land = isLandscapePhone();
+    const hOf = (id) => document.getElementById(id)?.offsetHeight || 0;
+    padLeft = 0;
+    padRight = sidePanelWidth();
+    padTop = document.body.classList.contains('immersive') ? 0 : (document.querySelector('.page-header')?.offsetHeight || 0);
+    if (state.build.active) {
+      padBottom = hOf('buildPanel');
+      if (infoOpen && !land) padTop += infoEl.offsetHeight + 8; // đang lắp dựng: thẻ thông tin nằm phía trên
+    } else if (infoOpen && !land) {
+      padBottom = infoEl.offsetHeight + 12; // thẻ thông tin là tấm trượt ở đáy, thay chỗ dải nút
+    } else {
+      padBottom = land ? 0 : hOf('assemblyDock') + 16; // nằm ngang: hai nút nép ở góc phải, không chắn giữa đáy
+    }
+    kBottom = 0.5;
   }
 
   // Shift optical center to the center of the unobstructed canvas region
   const shiftX = -(padLeft - padRight) * 0.5;
-  // bố cục gọn, màn dọc: thẻ thông tin nằm phía trên nên đẩy tâm nhìn xuống khoảng trống còn lại
-  const padTop = compact && infoOpen && window.innerHeight > 480 ? (document.getElementById('infoCard')?.offsetHeight || 0) + 52 : 0;
-  const shiftY = padBottom * 0.42 - padTop * 0.5;
+  const shiftY = padBottom * kBottom - padTop * 0.5;
 
   perspCam.setViewOffset(w, h, shiftX, shiftY, w, h);
   orthoCam.setViewOffset(w, h, shiftX, shiftY, w, h);
   perspCam.updateProjectionMatrix();
   orthoCam.updateProjectionMatrix();
+  requestRender();
 }
 
 const controls = new OrbitControls(activeCam, renderer.domElement);
@@ -161,8 +197,8 @@ scene.add(hemiLight);
 
 const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
 keyLight.position.set(15, 26, 17);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(4096, 4096);
+keyLight.castShadow = gfx.shadows;
+keyLight.shadow.mapSize.set(LITE ? 2048 : 4096, LITE ? 2048 : 4096);
 keyLight.shadow.camera.near = 1;
 keyLight.shadow.camera.far = 80;
 keyLight.shadow.camera.left = -17;
@@ -188,7 +224,7 @@ const groundPlane = new THREE.Mesh(
 groundPlane.rotation.x = -Math.PI / 2;
 groundPlane.position.y = 0.001;
 groundPlane.receiveShadow = true;
-groundPlane.visible = !LITE; // không có bóng đổ thì không cần mặt hứng bóng
+groundPlane.visible = gfx.shadows; // không có bóng đổ thì không cần mặt hứng bóng
 scene.add(groundPlane);
 
 // Post-processing Outline Composer
@@ -298,12 +334,14 @@ function syncClippingPlanes() {
   }
 
   const allMats = [...Object.values(texturedMaterials), ...Object.values(highlightMaterials), clayMaterial, ghostMaterial];
+  if (batch.ready) allMats.push(batch.ghostMat, batch.edgeMat);
   for (const m of allMats) {
     m.clippingPlanes = planes;
     m.clipShadows = true;
     m.needsUpdate = true;
   }
   shadowDirty = true;
+  requestRender();
 }
 
 // ============================================================================
@@ -312,6 +350,8 @@ function syncClippingPlanes() {
 const loadingStatus = document.getElementById('loadingStatus');
 const loadingFill = document.getElementById('loadingFill');
 const loadingOverlay = document.getElementById('loadingOverlay');
+
+let modelRoot = null;
 
 async function initApp() {
   loadingFill.style.width = '30%';
@@ -363,7 +403,7 @@ async function initApp() {
     sanitizedMap.set(THREE.PropertyBinding.sanitizeNodeName(rawKey), rawKey);
   }
 
-  const modelRoot = new THREE.Group();
+  modelRoot = new THREE.Group();
   gltf.scene.traverse((obj) => {
     if (!obj.isMesh) return;
     const candidate =
@@ -392,10 +432,8 @@ async function initApp() {
 
     // Nét cạnh đã tính sẵn khi nhập mô hình (nút con kiểu LINES trong GLB)
     const edgeLines = obj.children.find((c) => c.isLineSegments);
-    if (edgeLines && LITE) {
-      obj.remove(edgeLines);
-    } else if (edgeLines) {
-      edgeLines.material = new THREE.LineBasicMaterial({ color: 0x22170e, transparent: true, opacity: 0.28 });
+    if (edgeLines) {
+      edgeLines.material = new THREE.LineBasicMaterial({ color: 0x22170e, transparent: true, opacity: edgeOp(0.28) });
       edgeLines.raycast = () => {}; // không tham gia chọn cấu kiện
       obj.userData.edgeLines = edgeLines;
     }
@@ -415,6 +453,7 @@ async function initApp() {
   if (dockAll) dockAll.textContent = `🌐 Hiện đủ toàn nhà (${state.allMeshes.length.toLocaleString('vi')})`;
 
   state.build.asm = createAssembly(state.allMeshes);
+  if (LITE) buildBatch();
   buildAssemblyStepsUI();
 
   buildCategoryTreeUI();
@@ -427,6 +466,196 @@ async function initApp() {
   setTimeout(() => loadingOverlay.classList.add('fade-out'), 220);
   // gỡ hẳn lớp nạp sau khi mờ xong, để nó không còn nằm đè lên khung 3D
   setTimeout(() => loadingOverlay.classList.add('hidden'), 900);
+}
+
+// ============================================================================
+// 4b. GỘP CẤU KIỆN ĐỨNG YÊN (chế độ đồ hoạ nhẹ)
+//
+// 2.437 cấu kiện vẽ riêng là gần 4.000 lượt vẽ mỗi khung hình, quá nặng cho điện thoại. Ở đây mọi cấu kiện
+// được chép vào một khối hình học lớn cho mỗi vật liệu (kèm một khối nét cạnh), xếp theo thứ tự "lắp xong"
+// của quy trình 18 bước. Nhờ thứ tự đó, tại mọi thời điểm các cấu kiện đã lắp xong luôn là một đoạn đầu của
+// khối, vẽ bằng một lượt (setDrawRange). Cấu kiện đang chuyển động, đang được chọn, hoặc khi mô hình bị
+// tách rời thì vẫn vẽ riêng như cũ. Cấu kiện đã nằm trong khối gộp được chuyển sang lớp ẩn (HIDDEN_LAYER):
+// không vẽ riêng nữa nhưng mesh.visible giữ nguyên nên vẫn chạm chọn được.
+// ============================================================================
+const HIDDEN_LAYER = 7;
+// Nét cạnh của cấu kiện vẽ riêng nằm ở lớp này: khi mô hình bị tách rời (gần 4.000 lượt vẽ) thì tạm bỏ lớp
+// nét cạnh trong lúc đang xoay / đang chuyển động cho mượt, khung đứng yên cuối cùng vẽ lại đủ nét.
+const EDGE_LAYER = 2;
+const batch = { ready: false, groups: [], order: [], finishT: null, k: -1, mode: '', hadSel: false, ghostMat: null, edgeMat: null };
+
+function buildBatch() {
+  // thời điểm mỗi cấu kiện về vị trí lắp khít lần cuối (keyframe cuối của nó)
+  const endT = new Map();
+  for (const p of state.build.asm.parts) endT.set(p.mesh, p.track.length ? p.track[p.track.length - 1].t : 0);
+  const order = state.allMeshes.map((m, i) => [m, endT.get(m) ?? 0, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+  batch.order = order.map((o) => o[0]);
+  batch.finishT = Float64Array.from(order, (o) => o[1]);
+  batch.order.forEach((m, i) => {
+    m.userData.rank = i;
+    m.userData.inBatch = false;
+    m.userData.edgeLines?.layers.set(EDGE_LAYER);
+  });
+  perspCam.layers.enable(EDGE_LAYER);
+  orthoCam.layers.enable(EDGE_LAYER);
+
+  batch.edgeMat = new THREE.LineBasicMaterial({ color: 0x22170e, transparent: true, opacity: edgeOp(0.3) });
+  // bản mờ của khối gộp lùi ra sau một chút để không lấp lánh trên cấu kiện đang chọn (vẽ riêng, cùng vị trí)
+  batch.ghostMat = ghostMaterial.clone();
+  batch.ghostMat.polygonOffset = true;
+  batch.ghostMat.polygonOffsetFactor = 1;
+  batch.ghostMat.polygonOffsetUnits = 2;
+
+  const byMat = new Map();
+  for (const m of batch.order) {
+    const key = m.userData.matType;
+    if (!byMat.has(key)) byMat.set(key, []);
+    byMat.get(key).push(m);
+  }
+  // mảng gốc của một thuộc tính đỉnh, dù nó nằm riêng hay xen kẽ trong bộ đệm chung
+  const rawOf = (attr) => (attr.isInterleavedBufferAttribute
+    ? { a: attr.data.array, stride: attr.data.stride, off: attr.offset }
+    : { a: attr.array, stride: attr.itemSize, off: 0 });
+  const freeAfterUpload = function () { this.array = null; }; // dữ liệu đã lên bộ nhớ đồ hoạ, bỏ bản trong bộ nhớ thường
+
+  for (const [matType, list] of byMat) {
+    let nv = 0, ni = 0, ne = 0;
+    for (const m of list) {
+      nv += m.geometry.attributes.position.count;
+      ni += m.geometry.index.count;
+      const eg = m.userData.edgeLines?.geometry;
+      if (eg?.index && eg.attributes.position.count === m.geometry.attributes.position.count) ne += eg.index.count;
+    }
+    const pos = new Float32Array(nv * 3);
+    const nor = new Int8Array(nv * 3);
+    const idx = new Uint32Array(ni);
+    const eidx = new Uint32Array(ne);
+    const ranks = new Int32Array(list.length);
+    const triEnd = new Uint32Array(list.length);
+    const edgeEnd = new Uint32Array(list.length);
+    let v0 = 0, i0 = 0, e0 = 0;
+    list.forEach((m, j) => {
+      const g = m.geometry;
+      const P = rawOf(g.attributes.position);
+      const N = rawOf(g.attributes.normal);
+      const n = g.attributes.position.count;
+      // cấu kiện không xoay, co giãn đều: toạ độ thật = toạ độ lượng tử × tỉ lệ + vị trí lắp khít
+      const sc = m.scale.x, bp = m.userData.basePos;
+      for (let i = 0; i < n; i++) {
+        const a = i * P.stride + P.off, b = i * N.stride + N.off, o = (v0 + i) * 3;
+        pos[o] = P.a[a] * sc + bp.x;
+        pos[o + 1] = P.a[a + 1] * sc + bp.y;
+        pos[o + 2] = P.a[a + 2] * sc + bp.z;
+        nor[o] = N.a[b];
+        nor[o + 1] = N.a[b + 1];
+        nor[o + 2] = N.a[b + 2];
+      }
+      const ia = g.index.array;
+      for (let i = 0; i < ia.length; i++) idx[i0 + i] = ia[i] + v0;
+      i0 += ia.length;
+      const eg = m.userData.edgeLines?.geometry;
+      if (eg?.index && eg.attributes.position.count === n) {
+        const ea = eg.index.array;
+        for (let i = 0; i < ea.length; i++) eidx[e0 + i] = ea[i] + v0;
+        e0 += ea.length;
+      }
+      v0 += n;
+      ranks[j] = m.userData.rank;
+      triEnd[j] = i0;
+      edgeEnd[j] = e0;
+    });
+
+    const bound = new THREE.Sphere(new THREE.Vector3(0, 5, 0), 60);
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(pos, 3).onUpload(freeAfterUpload);
+    geo.setAttribute('position', posAttr);
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true).onUpload(freeAfterUpload));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1).onUpload(freeAfterUpload));
+    geo.boundingSphere = bound;
+    const mesh = new THREE.Mesh(geo, texturedMaterials[matType] || fallbackMaterial);
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.raycast = () => {}; // chạm chọn vẫn dò trên từng cấu kiện riêng
+
+    const egeo = new THREE.BufferGeometry();
+    egeo.setAttribute('position', posAttr); // nét cạnh dùng chung bộ đỉnh với khối mặt
+    egeo.setIndex(new THREE.BufferAttribute(eidx, 1).onUpload(freeAfterUpload));
+    egeo.boundingSphere = bound;
+    const lines = new THREE.LineSegments(egeo, batch.edgeMat);
+    lines.frustumCulled = false;
+    lines.raycast = () => {};
+
+    modelRoot.add(mesh, lines);
+    batch.groups.push({ matType, mesh, lines, ranks, triEnd, edgeEnd });
+  }
+  batch.ready = true;
+}
+
+function setBatched(m, on) {
+  if (m.userData.inBatch === on) return;
+  m.userData.inBatch = on;
+  m.layers.set(on ? HIDDEN_LAYER : 0);
+  if (m.userData.edgeLines) m.userData.edgeLines.layers.set(on ? HIDDEN_LAYER : EDGE_LAYER);
+}
+
+/** Chọn phần nào vẽ bằng khối gộp, phần nào vẽ riêng, theo trạng thái hiện tại. Gọi sau mọi thay đổi hiển thị. */
+function syncBatch() {
+  if (!batch.ready) return;
+  const b = state.build;
+  const n = batch.order.length;
+  const hasSel = state.selectedIds.size > 0;
+  // tách rời hoặc tách độc lập: không cấu kiện nào còn ở vị trí lắp khít / còn hiện → vẽ riêng toàn bộ
+  let mode = 'solid';
+  if (state.explode > 0.0005 || (hasSel && state.isolate)) mode = 'off';
+  else if (hasSel && state.ghostEnabled) mode = 'ghost';
+
+  let k = 0; // số cấu kiện đầu (theo thứ tự lắp xong) do khối gộp vẽ
+  if (mode !== 'off') {
+    k = n;
+    if (b.active) {
+      let lo = 0, hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (batch.finishT[mid] <= b.t + 1e-6) lo = mid + 1;
+        else hi = mid;
+      }
+      k = lo;
+    }
+  }
+
+  if (mode !== batch.mode || hasSel || batch.hadSel) {
+    // đổi chế độ hoặc có cấu kiện đang chọn (luôn vẽ riêng để làm nổi): soát lại toàn bộ
+    for (let i = 0; i < n; i++) {
+      const m = batch.order[i];
+      setBatched(m, i < k && !(hasSel && state.selectedIds.has(m.userData.partId)));
+    }
+  } else if (k !== batch.k) {
+    const from = Math.max(0, Math.min(k, batch.k)), to = Math.max(k, batch.k);
+    for (let i = from; i < to; i++) setBatched(batch.order[i], i < k);
+  }
+  batch.mode = mode;
+  batch.k = k;
+  batch.hadSel = hasSel;
+
+  const ghost = mode === 'ghost';
+  for (const g of batch.groups) {
+    let lo = 0, hi = g.ranks.length; // số cấu kiện của nhóm vật liệu này nằm trong k cấu kiện đầu
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (g.ranks[mid] < k) lo = mid + 1;
+      else hi = mid;
+    }
+    const tri = lo ? g.triEnd[lo - 1] : 0;
+    const edge = lo ? g.edgeEnd[lo - 1] : 0;
+    g.mesh.visible = tri > 0;
+    g.mesh.geometry.setDrawRange(0, tri);
+    g.mesh.material = ghost ? batch.ghostMat : (state.clayMode ? clayMaterial : (texturedMaterials[g.matType] || fallbackMaterial));
+    g.mesh.castShadow = !ghost;
+    g.lines.visible = edge > 0 && gfx.edges && (!ghost || state.ghostOpacity > 0.16);
+    g.lines.geometry.setDrawRange(0, edge);
+  }
+  batch.ghostMat.opacity = state.ghostOpacity;
+  batch.edgeMat.opacity = edgeOp(ghost ? 0.08 : (state.clayMode ? 0.24 : 0.3));
 }
 
 // ============================================================================
@@ -460,8 +689,8 @@ function refreshVisualState() {
         mesh.material = baseMat;
         mesh.castShadow = mesh.userData.shadow;
         if (mesh.userData.edgeLines) {
-          mesh.userData.edgeLines.visible = true;
-          mesh.userData.edgeLines.material.opacity = 0.42;
+          mesh.userData.edgeLines.visible = gfx.edges;
+          mesh.userData.edgeLines.material.opacity = edgeOp(0.42);
           mesh.userData.edgeLines.material.clippingPlanes = planes;
         }
         selectedMeshes.push(mesh);
@@ -472,8 +701,8 @@ function refreshVisualState() {
         mesh.material = ghostMaterial;
         mesh.castShadow = false;
         if (mesh.userData.edgeLines) {
-          mesh.userData.edgeLines.visible = state.ghostOpacity > 0.16;
-          mesh.userData.edgeLines.material.opacity = 0.08;
+          mesh.userData.edgeLines.visible = gfx.edges && state.ghostOpacity > 0.16;
+          mesh.userData.edgeLines.material.opacity = edgeOp(0.08);
           mesh.userData.edgeLines.material.clippingPlanes = planes;
         }
       } else {
@@ -481,8 +710,8 @@ function refreshVisualState() {
         mesh.material = baseMat;
         mesh.castShadow = mesh.userData.shadow;
         if (mesh.userData.edgeLines) {
-          mesh.userData.edgeLines.visible = true;
-          mesh.userData.edgeLines.material.opacity = 0.28;
+          mesh.userData.edgeLines.visible = gfx.edges;
+          mesh.userData.edgeLines.material.opacity = edgeOp(0.28);
           mesh.userData.edgeLines.material.clippingPlanes = planes;
         }
       }
@@ -491,8 +720,8 @@ function refreshVisualState() {
       mesh.material = baseMat;
       mesh.castShadow = mesh.userData.shadow;
       if (mesh.userData.edgeLines) {
-        mesh.userData.edgeLines.visible = true;
-        mesh.userData.edgeLines.material.opacity = state.clayMode ? 0.24 : 0.30;
+        mesh.userData.edgeLines.visible = gfx.edges;
+        mesh.userData.edgeLines.material.opacity = edgeOp(state.clayMode ? 0.24 : 0.30);
         mesh.userData.edgeLines.material.clippingPlanes = planes;
       }
     }
@@ -504,6 +733,7 @@ function refreshVisualState() {
   shadowDirty = true;
   movingSet = new Set();
   if (state.build.active) applyBuildPose();
+  syncBatch();
   syncCategoryCheckboxes();
   updateInfoCard();
   syncAssemblyUI();
@@ -580,6 +810,8 @@ function applyExplode(tNorm) {
     mesh.position.set(base.x + v[0] * k, base.y + v[1] * k, base.z + v[2] * k + mesh.userData.explodeZ * kz);
   }
   shadowDirty = true;
+  syncBatch();
+  requestRender();
   syncAssemblyUI();
 }
 
@@ -673,6 +905,7 @@ function applyBuildPose() {
   buildEls.stepPill.textContent = `Bước ${idx + 1}/${asm.steps.length}`;
   buildEls.count.textContent = `${placed.toLocaleString('vi')}/${asm.total.toLocaleString('vi')} cấu kiện`;
   buildEls.play.textContent = b.playing ? '⏸ Tạm dừng' : (done ? '↺ Dựng lại' : '▶ Chạy tiếp');
+  buildEls.play.dataset.state = b.playing ? 'playing' : (done ? 'done' : 'paused'); // bản điện thoại vẽ biểu tượng theo trạng thái
   buildEls.action.textContent = done
     ? 'Hoàn thành: khung nhà và hệ mái gỗ đã dựng xong.'
     : (act ? `Đang lắp: ${act.label}` : '');
@@ -690,6 +923,8 @@ function applyBuildPose() {
     buildEls.chips.querySelector('.build-chip.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     followBuildCamera(idx);
   }
+  syncBatch();
+  requestRender();
 }
 
 function seekBuildTime(t) {
@@ -1095,6 +1330,7 @@ function buildPhotoDrawerUI() {
 // 9. RAYCASTING & POINTER / MOUSE EVENTS
 // ============================================================================
 const raycaster = new THREE.Raycaster();
+raycaster.layers.enableAll(); // cấu kiện đã vào khối gộp nằm ở lớp ẩn nhưng vẫn phải chạm chọn được
 const pointer = new THREE.Vector2();
 let downXY = null;
 
@@ -1547,8 +1783,17 @@ window.addEventListener('resize', () => {
   const asp = w / h;
 
   perspCam.aspect = asp;
-  perspCam.fov = viewFit().fov;
+  const fit = viewFit();
+  perspCam.fov = fit.fov;
   perspCam.updateProjectionMatrix();
+  // Màn hình đổi tỉ lệ (xoay điện thoại, thu hẹp cửa sổ): giữ nguyên hướng nhìn, chỉ chỉnh khoảng cách
+  // để mô hình vẫn vừa khung. Không làm việc này thì xoay ngang xong mô hình bé hẳn đi.
+  if (Math.abs(fit.k - lastFitK) > 0.01) {
+    const scale = fit.k / lastFitK;
+    perspCam.position.sub(controls.target).multiplyScalar(scale).add(controls.target);
+    if (camTween) camTween.toPos.sub(camTween.toTarget).multiplyScalar(scale).add(camTween.toTarget);
+    lastFitK = fit.k;
+  }
 
   orthoCam.left = (-orthoFrustumH * asp) / 2;
   orthoCam.right = (orthoFrustumH * asp) / 2;
@@ -1560,11 +1805,56 @@ window.addEventListener('resize', () => {
   composer.setSize(w, h);
   outlinePass.setSize(w, h);
   if (state.modelInfo) setSwiperPage(state.swiperIndex);
+  requestRender(3);
 });
 
 // ============================================================================
 // 11. RENDER LOOP
 // ============================================================================
+/** Chuyển sang mức chất lượng thứ i của chế độ nhẹ (0 = cao nhất). */
+function applyTier(i) {
+  gfx.tier = Math.max(0, Math.min(GFX_TIERS.length - 1, i));
+  const t = GFX_TIERS[gfx.tier];
+  gfx.edges = t.edges;
+  gfx.shadows = t.shadows;
+  const pr = Math.min(window.devicePixelRatio || 1, t.dpr);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+  composer.setPixelRatio(pr);
+  edgeGain = Math.max(1, Math.min(2, pr));
+  if (batch.ready) batch.edgeMat.opacity = edgeOp(0.3);
+  keyLight.castShadow = t.shadows;
+  groundPlane.visible = t.shadows;
+  try { sessionStorage.setItem(TIER_KEY, String(gfx.tier)); } catch { /* không nhớ được thì thôi */ }
+  gfx.hold = 90;
+  gfx.n = 0;
+  gfx.sum = 0;
+  refreshVisualState();
+}
+
+/** Đo tốc độ vẽ khi đang vẽ liên tục; trung bình chậm hơn khoảng 28 khung hình/giây thì hạ một mức chất lượng. */
+function measureFrame(now) {
+  if (!LITE) return;
+  const dt = now - gfx.last;
+  gfx.last = now;
+  if (dt <= 0 || dt > 250) return; // khung đầu sau lúc đứng yên, hoặc trang vừa được mở lại
+  if (batch.mode === 'off') { // tách rời / tách độc lập vốn nặng (vẽ riêng từng cấu kiện): không lấy làm căn cứ hạ chất lượng
+    gfx.n = 0;
+    gfx.sum = 0;
+    return;
+  }
+  if (gfx.hold > 0) { // bỏ qua các khung ngay sau khi nạp / đổi mức (còn đang biên dịch, dựng bóng)
+    gfx.hold--;
+    return;
+  }
+  gfx.sum += dt;
+  if (++gfx.n < 45) return;
+  const avg = gfx.sum / gfx.n;
+  gfx.n = 0;
+  gfx.sum = 0;
+  if (avg > 36 && gfx.tier < GFX_TIERS.length - 1) applyTier(gfx.tier + 1);
+}
+
 function animate(now) {
   requestAnimationFrame(animate);
 
@@ -1611,24 +1901,50 @@ function animate(now) {
   }
   b.lastNow = now;
 
+  const moved = controls.update();
+  const busy = !!camTween || !!explodeTween || state.playingExplode || (b.active && b.playing) || (state.autoRotate && !state.isOrtho);
+  if (shadowDirty) requestRender();
+  if (!moved && !busy && renderFrames <= 0) {
+    gfx.last = 0; // đứng yên: không vẽ lại (đỡ nóng máy, đỡ hao pin), cũng không tính vào phép đo tốc độ
+    return;
+  }
+  if (renderFrames > 0) renderFrames--;
+  const settled = !moved && !busy;
+  if (!settled) renderFrames = Math.max(renderFrames, 1); // hết chuyển động thì vẽ thêm một khung đứng yên
+  if (batch.ready) {
+    // chế độ nhẹ, mô hình đang tách rời: lúc chuyển động bỏ lớp nét cạnh của cấu kiện vẽ riêng cho mượt
+    if (batch.mode === 'off' && !settled) activeCam.layers.disable(EDGE_LAYER);
+    else activeCam.layers.enable(EDGE_LAYER);
+  }
   if (shadowDirty) {
-    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = gfx.shadows;
     shadowDirty = false;
   }
-  controls.update();
   if (LITE && outlinePass.selectedObjects.length === 0) renderer.render(scene, activeCam);
   else composer.render();
+  measureFrame(now);
 }
+
+// Mọi thao tác của người xem đều có thể đổi hình trên màn hình: vẽ lại vài khung sau mỗi thao tác
+for (const ev of ['pointerdown', 'pointerup', 'click', 'input', 'change', 'keydown', 'wheel']) {
+  window.addEventListener(ev, () => requestRender(3), { capture: true, passive: true });
+}
+// quay lại trang sau khi chuyển ứng dụng: một số điện thoại xoá hình trên khung vẽ
+for (const ev of ['pageshow', 'focus']) window.addEventListener(ev, () => requestRender(4));
+document.addEventListener('visibilitychange', () => requestRender(4));
 
 // Nút đổi chế độ đồ hoạ (phải nạp lại trang vì bóng đổ và nét cạnh được dựng lúc nạp mô hình)
 {
   const btn = document.getElementById('btnGfx');
   if (btn) {
     const lbl = document.getElementById('lblGfx');
-    lbl.textContent = LITE ? 'Nhẹ (điện thoại)' : 'Đầy đủ';
+    lbl.textContent = LITE ? 'Tối ưu điện thoại' : 'Đầy đủ';
     lbl.className = LITE ? 'state-off' : 'state-on';
     btn.onclick = () => {
-      try { localStorage.setItem(GFX_KEY, LITE ? 'full' : 'lite'); } catch { /* không lưu được thì thôi */ }
+      try {
+        localStorage.setItem(GFX_KEY, LITE ? 'full' : 'lite');
+        sessionStorage.removeItem(TIER_KEY); // đo lại mức chất lượng từ đầu
+      } catch { /* không lưu được thì thôi */ }
       location.reload();
     };
   }
@@ -1674,10 +1990,67 @@ window.addEventListener('resize', updateRotateHint);
 
 // Màn hình hẹp: chạm vào phần thuyết minh để mở / thu gọn căn cứ và mô tả của bước
 document.querySelector('.build-caption').addEventListener('click', () => {
-  if (!isCompact() || isLandscapePhone()) return; // nằm ngang: thuyết minh luôn mở trong cột bên phải
+  if (!isCompact()) return;
   buildEls.panel.classList.toggle('cap-open');
   syncCameraViewOffset();
 });
+
+// ---- Trình đơn của bản điện thoại ----
+// Trên điện thoại khung nhìn chỉ còn mô hình và nút chính; mọi bảng phụ mở từ một trình đơn.
+const ICON_FULLSCREEN = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+function openPhoneMenu() {
+  const items = [
+    ['build', '▶️', `Quy trình lắp ghép ${state.build.asm.steps.length} bước`],
+    ['explode', '🔧', state.explode > 0.01 ? 'Ghép khít lại' : 'Tách rời xem mộng'],
+    ['cards', '📖', 'Thuyết minh kết cấu'],
+    ['photos', '🖼️', 'Tư liệu thực địa'],
+    ['specs', '📐', 'Thông số & hệ cos'],
+    ['accuracy', '✅', 'Độ chính xác'],
+    ['guide', '❓', 'Hướng dẫn thao tác'],
+    ['settings', '⚙️', 'Thiết lập hiển thị'],
+    // iPhone không cho trang web vào toàn màn hình nên ở đó không có mục này
+    ...(document.documentElement.requestFullscreen ? [['fullscreen', ICON_FULLSCREEN, immersive.on ? 'Thoát toàn màn hình' : 'Toàn màn hình']] : []),
+    ['license', '©️', 'Bản quyền & giấy phép'],
+  ];
+  openModal('Trình đơn', `<div class="menu-grid">${items.map(([key, icon, label]) => `<button type="button" class="menu-item" data-menu="${key}"><span class="menu-ico">${icon}</span><span>${label}</span></button>`).join('')}</div>`);
+}
+function openCardsList() {
+  const cards = state.modelInfo.scholarlyCards;
+  openModal('Thuyết minh kết cấu', `<p class="menu-lead">Chạm một mục để làm nổi các cấu kiện liên quan trên mô hình.</p><div class="menu-list">${cards.map((sc, i) => `<button type="button" class="menu-card" data-card="${sc.id}"><strong>${i + 1}. ${sc.title}</strong><span>${sc.quote}</span></button>`).join('')}</div>`);
+}
+document.getElementById('btnPhoneMenu').onclick = openPhoneMenu;
+document.getElementById('modalBody').addEventListener('click', (e) => {
+  const item = e.target.closest('[data-menu], [data-card]');
+  if (!item) return;
+  const close = () => document.getElementById('modalBackdrop').classList.add('hidden');
+  if (item.dataset.card) {
+    close();
+    if (state.build.active) exitBuildMode(false);
+    document.querySelector(`.scholar-card[data-card-id="${item.dataset.card}"]`)?.click();
+    return;
+  }
+  switch (item.dataset.menu) {
+    case 'build': close(); enterBuildMode(); break;
+    case 'explode': close(); tweenExplodeTo(state.explode > 0.01 ? 0 : 0.68, 820); break;
+    case 'cards': openCardsList(); break;
+    case 'photos': close(); document.getElementById('btnToggleRight').click(); break;
+    case 'specs': document.getElementById('btnThuocTam').click(); break;
+    case 'accuracy': openAccuracy(); break;
+    case 'guide': document.getElementById('btnGuideTop').click(); break;
+    case 'settings': close(); document.getElementById('btnToggleLeft').click(); break;
+    case 'fullscreen': close(); setImmersive(!immersive.on); break;
+    case 'license': openLicense(); break;
+    default: break;
+  }
+});
+
+// Lời nhắc cử chỉ cho người mới mở trang trên điện thoại: tắt khi họ chạm vào mô hình
+{
+  const hint = document.getElementById('gestureHint');
+  const hide = () => hint.classList.add('gone');
+  canvas.addEventListener('pointerdown', hide, { once: true });
+  setTimeout(hide, 9000);
+}
 
 initApp().then(() => {
   // màn hình hẹp: bảng thiết lập là ngăn kéo, mặc định gấp lại
@@ -1686,4 +2059,4 @@ initApp().then(() => {
 });
 
 // Móc gỡ lỗi: xem trạng thái từ bảng điều khiển của trình duyệt (window.__dmt)
-window.__dmt = { state, renderer, scene, controls, composer, seekBuildTime, enterBuildMode, exitBuildMode, tweenCameraTo, THREE };
+window.__dmt = { state, renderer, scene, controls, composer, seekBuildTime, enterBuildMode, exitBuildMode, tweenCameraTo, THREE, gfx, batch, applyTier, LITE };
