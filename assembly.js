@@ -1,3 +1,4 @@
+// © 2026 Công ty TNHH Di Sản Số (disansohoa.com). Bảo lưu mọi quyền. Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép. Xem LICENSE.md
 // ============================================================================
 // TRÌNH TỰ LẮP DỰNG NHÀ BÍT ĐỐC 5 GIAN — 18 bước
 //

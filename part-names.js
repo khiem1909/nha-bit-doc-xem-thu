@@ -1,3 +1,4 @@
+// © 2026 Công ty TNHH Di Sản Số (disansohoa.com). Bảo lưu mọi quyền. Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép. Xem LICENSE.md
 // ============================================================================
 // ĐỌC TÊN CẤU KIỆN của tệp Cau_kien_nha_bit_doc_5_gian.fbx
 //

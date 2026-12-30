@@ -1,16 +1,22 @@
 <!DOCTYPE html>
 <html lang="vi">
+<!-- © 2026 Công ty TNHH Di Sản Số (disansohoa.com). Bảo lưu mọi quyền.
+     Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép. Điều kiện đầy đủ: LICENSE.md -->
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1a1a1c" />
-  <link rel="icon" href="data:," />
+  <meta name="author" content="Công ty TNHH Di Sản Số" />
+  <meta name="copyright" content="© 2026 Công ty TNHH Di Sản Số. Bảo lưu mọi quyền." />
+  <meta name="description" content="Mô hình 3D nhà bít đốc 5 gian Bắc Bộ và trình tự lắp dựng 18 bước. Tác giả và chủ sở hữu: Công ty TNHH Di Sản Số (disansohoa.com). Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép." />
+  <link rel="icon" type="image/png" href="./assets/images/favicon.png?v=bitdoc7" />
+  <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png?v=bitdoc7" />
   <title>Nhà bít đốc 5 gian Bắc Bộ — Giải phẫu 3D khung gỗ và quy trình lắp dựng 18 bước</title>
-  <link rel="stylesheet" href="./styles.css?v=bitdoc6" />
+  <link rel="stylesheet" href="./styles.css?v=bitdoc7" />
   <!-- Tải song song ngay từ đầu: mô hình, bảng thông tin và các mô-đun, không chờ app.js chạy mới bắt đầu tải.
        Địa chỉ (kể cả ?v=…) phải trùng với chỗ app.js gọi; danh sách three lấy từ: node scripts/build_static.mjs --preload -->
-  <link rel="preload" as="fetch" crossorigin href="./assets/models/nha-bit-doc-5-gian.glb.gz?v=bitdoc6" />
-  <link rel="preload" as="fetch" crossorigin href="./assets/models/model-info.json?v=bitdoc6" />
+  <link rel="preload" as="fetch" crossorigin href="./assets/models/nha-bit-doc-5-gian.glb.gz?v=bitdoc7" />
+  <link rel="preload" as="fetch" crossorigin href="./assets/models/model-info.json?v=bitdoc7" />
   <link rel="modulepreload" href="./vendor/three/build/three.module.js" />
   <link rel="modulepreload" href="./vendor/three/examples/jsm/controls/OrbitControls.js" />
   <link rel="modulepreload" href="./vendor/three/examples/jsm/loaders/GLTFLoader.js" />
@@ -24,7 +30,7 @@
   <link rel="modulepreload" href="./vendor/three/examples/jsm/shaders/CopyShader.js" />
   <link rel="modulepreload" href="./vendor/three/examples/jsm/shaders/OutputShader.js" />
   <link rel="modulepreload" href="./vendor/three/examples/jsm/utils/BufferGeometryUtils.js" />
-  <link rel="modulepreload" href="./assembly.js?v=bitdoc6" />
+  <link rel="modulepreload" href="./assembly.js?v=bitdoc7" />
   <link rel="modulepreload" href="./part-names.js" />
   <script type="importmap">
     {
@@ -39,22 +45,23 @@
   <!-- Loading Overlay -->
   <div id="loadingOverlay" class="loading-overlay">
     <div class="loading-box">
-      <div class="loading-emblem">榫</div>
+      <img class="loading-logo" src="./assets/images/logo-di-san-so.png?v=bitdoc7" alt="Logo Di Sản Số" width="64" height="64" />
       <div class="loading-title">ĐẠI MỘC TÁC NHÀ BÍT ĐỐC 5 GIAN</div>
       <div id="loadingStatus" class="loading-sub">Đang nạp 2.437 cấu kiện từ Cau_kien_nha_bit_doc_5_gian.fbx...</div>
       <div class="loading-bar"><div id="loadingFill" class="loading-fill"></div></div>
+      <div class="loading-owner">© 2026 Công ty TNHH Di Sản Số</div>
     </div>
   </div>
 
   <!-- Top Header -->
   <header class="page-header">
-    <div class="header-left">
-      <span class="brand-seal">DS</span>
-      <div class="brand-text">
-        <span class="brand-name">Di Sản Số · R&amp;D</span>
-        <span class="brand-sub">disansohoa.com</span>
-      </div>
-    </div>
+    <button id="btnBrand" class="header-left brand-btn" type="button" title="Bản quyền và giấy phép sử dụng">
+      <span class="brand-seal"><img src="./assets/images/logo-di-san-so.png?v=bitdoc7" alt="Logo Di Sản Số" width="24" height="24" /></span>
+      <span class="brand-text">
+        <span class="brand-name">Công ty TNHH Di Sản Số</span>
+        <span class="brand-sub">Tác giả và chủ sở hữu mô hình</span>
+      </span>
+    </button>
     <div class="header-center">
       <h1 class="main-title">ĐẠI MỘC TÁC NHÀ BÍT ĐỐC 5 GIAN</h1>
       <span class="sub-badge">6 bộ vì · 5 gian · hai tầng mái · 2.437 cấu kiện</span>
@@ -68,8 +75,12 @@
   <!-- Main 3D Viewport -->
   <main id="viewport" class="viewport">
     <canvas id="webglCanvas"></canvas>
+    <button id="btnOwnerMark" class="owner-mark" type="button" title="Bản quyền và giấy phép sử dụng">
+      <img src="./assets/images/logo-di-san-so.png?v=bitdoc7" alt="" width="16" height="16" />
+      <span>© Di Sản Số</span>
+    </button>
 
-    <!-- Left Collapsible Settings Drawer (modeled after nanchansi.moonstone.fun) -->
+    <!-- Left Collapsible Settings Drawer -->
     <button id="btnToggleLeft" class="drawer-tab left-tab hidden" type="button" title="Mở bảng thiết lập">
       Thiết lập ▶
     </button>
@@ -277,7 +288,7 @@
       </div>
     </section>
 
-    <!-- Right Collapsible Archival Photo Drawer (modeled after 相册 ◀ on nanchansi) -->
+    <!-- Right Collapsible Archival Photo Drawer -->
     <button id="btnToggleRight" class="drawer-tab right-tab" type="button" title="Đối chiếu ảnh tư liệu thực địa Bắc Bộ">
       ◀ Tư liệu thực địa
     </button>
@@ -302,11 +313,13 @@
 
   <!-- Footer -->
   <footer class="page-footer">
-    <span>Mô hình R&amp;D Số hóa Di sản — <strong>Công ty TNHH Di Sản Số (disansohoa.com)</strong></span>
+    <span>© 2026 <strong>Công ty TNHH Di Sản Số</strong><span class="ft-long"> — tác giả và chủ sở hữu mô hình 3D, trình tự lắp dựng và nội dung trang này</span></span>
     <span class="sep">·</span>
-    <span>Tham chiếu khảo tả: Cục Di sản Văn hóa, Viện Bảo tồn Di tích &amp; PGS.TS Trịnh Cao Tưởng</span>
+    <span>Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép</span>
     <span class="sep">·</span>
-    <span>Cảm hứng giao diện: 月石MoonStone (南禅寺大殿大木作)</span>
+    <button id="btnLicense" class="footer-link" type="button">Giấy phép sử dụng</button>
+    <span class="sep">·</span>
+    <a class="footer-link" href="https://disansohoa.com" target="_blank" rel="noopener">disansohoa.com</a>
   </footer>
 
   <!-- Modal: Operation Guide & Thước Tầm Reference -->
@@ -320,6 +333,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=bitdoc6"></script>
+  <script type="module" src="./app.js?v=bitdoc7"></script>
 </body>
 </html>

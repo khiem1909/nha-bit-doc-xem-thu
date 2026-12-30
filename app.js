@@ -1,3 +1,5 @@
+// © 2026 Công ty TNHH Di Sản Số (disansohoa.com). Bảo lưu mọi quyền.
+// Được tham khảo khi ghi rõ nguồn; nghiêm cấm sao chép khi chưa xin phép. Điều kiện đầy đủ: LICENSE.md
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -5,7 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createAssembly } from './assembly.js?v=bitdoc6';
+import { createAssembly } from './assembly.js?v=bitdoc7';
 
 // ============================================================================
 // 2. APPLICATION STATE & SCENE INITIALIZATION
@@ -313,7 +315,7 @@ const loadingOverlay = document.getElementById('loadingOverlay');
 
 async function initApp() {
   loadingFill.style.width = '30%';
-  const infoResp = await fetch('./assets/models/model-info.json?v=bitdoc6');
+  const infoResp = await fetch('./assets/models/model-info.json?v=bitdoc7');
   state.modelInfo = await infoResp.json();
   // Thông tin chung của từng loại cấu kiện nằm ở bảng types; ghép vào từng cấu kiện cho phần còn lại của giao diện dùng
   for (const [pid, p] of Object.entries(state.modelInfo.parts)) {
@@ -326,7 +328,7 @@ async function initApp() {
   // Bản tĩnh (dist/) kèm tệp mô hình nén gzip sẵn, vì nhiều máy chủ tĩnh không nén tệp .glb.
   // server.mjs tự nén brotli nên ở đó dùng tệp .glb thường. Trình duyệt quá cũ, không tự giải nén được, cũng dùng tệp thường.
   const useGz = state.modelInfo.glbGz && 'DecompressionStream' in window;
-  const modelUrl = `./assets/models/${useGz ? state.modelInfo.glbGz : state.modelInfo.glb}?v=bitdoc6`;
+  const modelUrl = `./assets/models/${useGz ? state.modelInfo.glbGz : state.modelInfo.glb}?v=bitdoc7`;
   const resp = await fetch(modelUrl);
   if (!resp.ok) throw new Error(`Không tải được mô hình (${resp.status})`);
   const total = Number(resp.headers.get('content-length')) || 0;
@@ -1228,6 +1230,38 @@ const THUOC_TAM_HTML = `
     <li><strong>Rui:</strong> 86 thanh mỗi mặt mái, tim cách tim 20,2 cm; mè 8,9 × 6,4 cm đặt trên lưng rui.</li>
   </ul>
 `;
+
+// Bản quyền và điều kiện sử dụng. Nội dung phải khớp với public/LICENSE.md.
+const LICENSE_HTML = `
+  <div class="lic-head">
+    <img src="./assets/images/logo-di-san-so.png?v=bitdoc7" alt="Logo Di Sản Số" width="56" height="56" />
+    <div>
+      <strong>Công ty TNHH Di Sản Số</strong>
+      <a href="https://disansohoa.com" target="_blank" rel="noopener">disansohoa.com</a>
+    </div>
+  </div>
+  <p><strong>© 2026 Công ty TNHH Di Sản Số. Bảo lưu mọi quyền.</strong></p>
+  <p>Công ty TNHH Di Sản Số là tác giả và chủ sở hữu quyền tác giả của mô hình 3D nhà bít đốc 5 gian (2.437 cấu kiện cùng toàn bộ chi tiết mộng), trình tự lắp dựng 18 bước, phần thuyết minh và giao diện của trang này.</p>
+  <h4>Được phép</h4>
+  <ul>
+    <li>Mọi người được xem và tra cứu miễn phí để tham khảo.</li>
+    <li>Được trích dẫn, dẫn đường liên kết hoặc dùng ảnh chụp màn hình để minh hoạ, với điều kiện ghi rõ nguồn.</li>
+  </ul>
+  <h4>Cách ghi nguồn</h4>
+  <p class="lic-cite">Nguồn: Công ty TNHH Di Sản Số (disansohoa.com), mô hình 3D “Nhà bít đốc 5 gian Bắc Bộ”, 2026.</p>
+  <p>Đặt dòng ghi nguồn ngay cạnh phần được dùng. Khi đăng trên mạng, kèm đường liên kết về trang này.</p>
+  <h4>Nghiêm cấm khi chưa xin phép và được công ty đồng ý</h4>
+  <ul>
+    <li>Sao chép, tải về để phát tán hoặc đăng lại mô hình, tệp dữ liệu, mã nguồn và nội dung của trang, dù toàn bộ hay một phần.</li>
+    <li>Dùng lại mô hình trong sản phẩm, dịch vụ hoặc công trình khác, kể cả khi đã chỉnh sửa.</li>
+    <li>Xoá, che hoặc thay thông tin tác giả và logo.</li>
+  </ul>
+  <h4>Xin phép sử dụng</h4>
+  <p>Liên hệ Công ty TNHH Di Sản Số qua trang <a href="https://disansohoa.com" target="_blank" rel="noopener">disansohoa.com</a>.</p>
+  <p class="lic-note">Phạm vi trên không gồm thư viện hiển thị three.js (thuộc các tác giả three.js, giấy phép MIT) và ảnh tư liệu trong mục Tư liệu thực địa (thuộc về nguồn ghi kèm từng ảnh).</p>
+`;
+const openLicense = () => openModal('Bản quyền và giấy phép sử dụng', LICENSE_HTML);
+for (const id of ['btnBrand', 'btnLicense', 'btnOwnerMark']) document.getElementById(id).onclick = openLicense;
 
 document.getElementById('btnOpenGuide').onclick = () => openModal('Hướng dẫn thao tác & Khám phá Khớp mộng', GUIDE_HTML);
 document.getElementById('btnGuideTop').onclick = () => openModal('Hướng dẫn thao tác & Khám phá Khớp mộng', GUIDE_HTML);
