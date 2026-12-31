@@ -78,6 +78,16 @@ html, body {
   font-size: 12px;
   margin-bottom: 14px;
 }
+/* trang không khởi động được: dòng trạng thái thành lời báo, chạm để tải lại */
+.loading-overlay.failed .loading-sub {
+  color: #f0b49a;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.loading-overlay.failed .loading-bar {
+  visibility: hidden;
+}
 .loading-bar {
   height: 3px;
   background: rgba(255, 255, 255, 0.12);

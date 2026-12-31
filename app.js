@@ -512,58 +512,11 @@ function buildBatch() {
     if (!byMat.has(key)) byMat.set(key, []);
     byMat.get(key).push(m);
   }
-  // mảng gốc của một thuộc tính đỉnh, dù nó nằm riêng hay xen kẽ trong bộ đệm chung
-  const rawOf = (attr) => (attr.isInterleavedBufferAttribute
-    ? { a: attr.data.array, stride: attr.data.stride, off: attr.offset }
-    : { a: attr.array, stride: attr.itemSize, off: 0 });
-  const freeAfterUpload = function () { this.array = null; }; // dữ liệu đã lên bộ nhớ đồ hoạ, bỏ bản trong bộ nhớ thường
+  // dữ liệu đã lên bộ nhớ đồ hoạ thì bỏ bản trong bộ nhớ thường; cần lại (mất bối cảnh đồ hoạ) thì refillBatch() tính lại
+  const freeAfterUpload = function () { this.array = null; };
 
   for (const [matType, list] of byMat) {
-    let nv = 0, ni = 0, ne = 0;
-    for (const m of list) {
-      nv += m.geometry.attributes.position.count;
-      ni += m.geometry.index.count;
-      const eg = m.userData.edgeLines?.geometry;
-      if (eg?.index && eg.attributes.position.count === m.geometry.attributes.position.count) ne += eg.index.count;
-    }
-    const pos = new Float32Array(nv * 3);
-    const nor = new Int8Array(nv * 3);
-    const idx = new Uint32Array(ni);
-    const eidx = new Uint32Array(ne);
-    const ranks = new Int32Array(list.length);
-    const triEnd = new Uint32Array(list.length);
-    const edgeEnd = new Uint32Array(list.length);
-    let v0 = 0, i0 = 0, e0 = 0;
-    list.forEach((m, j) => {
-      const g = m.geometry;
-      const P = rawOf(g.attributes.position);
-      const N = rawOf(g.attributes.normal);
-      const n = g.attributes.position.count;
-      // cấu kiện không xoay, co giãn đều: toạ độ thật = toạ độ lượng tử × tỉ lệ + vị trí lắp khít
-      const sc = m.scale.x, bp = m.userData.basePos;
-      for (let i = 0; i < n; i++) {
-        const a = i * P.stride + P.off, b = i * N.stride + N.off, o = (v0 + i) * 3;
-        pos[o] = P.a[a] * sc + bp.x;
-        pos[o + 1] = P.a[a + 1] * sc + bp.y;
-        pos[o + 2] = P.a[a + 2] * sc + bp.z;
-        nor[o] = N.a[b];
-        nor[o + 1] = N.a[b + 1];
-        nor[o + 2] = N.a[b + 2];
-      }
-      const ia = g.index.array;
-      for (let i = 0; i < ia.length; i++) idx[i0 + i] = ia[i] + v0;
-      i0 += ia.length;
-      const eg = m.userData.edgeLines?.geometry;
-      if (eg?.index && eg.attributes.position.count === n) {
-        const ea = eg.index.array;
-        for (let i = 0; i < ea.length; i++) eidx[e0 + i] = ea[i] + v0;
-        e0 += ea.length;
-      }
-      v0 += n;
-      ranks[j] = m.userData.rank;
-      triEnd[j] = i0;
-      edgeEnd[j] = e0;
-    });
+    const { pos, nor, idx, eidx, ranks, triEnd, edgeEnd } = batchArrays(list);
 
     const bound = new THREE.Sphere(new THREE.Vector3(0, 5, 0), 60);
     const geo = new THREE.BufferGeometry();
@@ -586,9 +539,75 @@ function buildBatch() {
     lines.raycast = () => {};
 
     modelRoot.add(mesh, lines);
-    batch.groups.push({ matType, mesh, lines, ranks, triEnd, edgeEnd });
+    batch.groups.push({ matType, list, mesh, lines, ranks, triEnd, edgeEnd });
   }
   batch.ready = true;
+}
+
+/** Mảng đỉnh, pháp tuyến và chỉ số của một khối gộp, tính từ từng cấu kiện ở vị trí lắp khít. */
+function batchArrays(list) {
+  // mảng gốc của một thuộc tính đỉnh, dù nó nằm riêng hay xen kẽ trong bộ đệm chung
+  const rawOf = (attr) => (attr.isInterleavedBufferAttribute
+    ? { a: attr.data.array, stride: attr.data.stride, off: attr.offset }
+    : { a: attr.array, stride: attr.itemSize, off: 0 });
+  let nv = 0, ni = 0, ne = 0;
+  for (const m of list) {
+    nv += m.geometry.attributes.position.count;
+    ni += m.geometry.index.count;
+    const eg = m.userData.edgeLines?.geometry;
+    if (eg?.index && eg.attributes.position.count === m.geometry.attributes.position.count) ne += eg.index.count;
+  }
+  const pos = new Float32Array(nv * 3);
+  const nor = new Int8Array(nv * 3);
+  const idx = new Uint32Array(ni);
+  const eidx = new Uint32Array(ne);
+  const ranks = new Int32Array(list.length);
+  const triEnd = new Uint32Array(list.length);
+  const edgeEnd = new Uint32Array(list.length);
+  let v0 = 0, i0 = 0, e0 = 0;
+  list.forEach((m, j) => {
+    const g = m.geometry;
+    const P = rawOf(g.attributes.position);
+    const N = rawOf(g.attributes.normal);
+    const n = g.attributes.position.count;
+    // cấu kiện không xoay, co giãn đều: toạ độ thật = toạ độ lượng tử × tỉ lệ + vị trí lắp khít
+    const sc = m.scale.x, bp = m.userData.basePos;
+    for (let i = 0; i < n; i++) {
+      const a = i * P.stride + P.off, b = i * N.stride + N.off, o = (v0 + i) * 3;
+      pos[o] = P.a[a] * sc + bp.x;
+      pos[o + 1] = P.a[a + 1] * sc + bp.y;
+      pos[o + 2] = P.a[a + 2] * sc + bp.z;
+      nor[o] = N.a[b];
+      nor[o + 1] = N.a[b + 1];
+      nor[o + 2] = N.a[b + 2];
+    }
+    const ia = g.index.array;
+    for (let i = 0; i < ia.length; i++) idx[i0 + i] = ia[i] + v0;
+    i0 += ia.length;
+    const eg = m.userData.edgeLines?.geometry;
+    if (eg?.index && eg.attributes.position.count === n) {
+      const ea = eg.index.array;
+      for (let i = 0; i < ea.length; i++) eidx[e0 + i] = ea[i] + v0;
+      e0 += ea.length;
+    }
+    v0 += n;
+    ranks[j] = m.userData.rank;
+    triEnd[j] = i0;
+    edgeEnd[j] = e0;
+  });
+  return { pos, nor, idx, eidx, ranks, triEnd, edgeEnd };
+}
+
+/** Bộ nhớ đồ hoạ vừa được cấp lại: tính lại dữ liệu của các khối gộp để three nạp lên lần nữa. */
+function refillBatch() {
+  if (!batch.ready) return;
+  for (const g of batch.groups) {
+    const a = batchArrays(g.list);
+    g.mesh.geometry.attributes.position.array = a.pos; // nét cạnh dùng chung bộ đỉnh này
+    g.mesh.geometry.attributes.normal.array = a.nor;
+    g.mesh.geometry.index.array = a.idx;
+    g.lines.geometry.index.array = a.eidx;
+  }
 }
 
 function setBatched(m, on) {
@@ -1832,7 +1851,9 @@ function applyTier(i) {
   refreshVisualState();
 }
 
-/** Đo tốc độ vẽ khi đang vẽ liên tục; trung bình chậm hơn khoảng 28 khung hình/giây thì hạ một mức chất lượng. */
+/** Đo tốc độ vẽ khi đang vẽ liên tục; trung bình chậm hơn khoảng 24 khung hình/giây thì hạ một mức chất lượng.
+ *  Ngưỡng để dưới 30 khung hình/giây: điện thoại bật tiết kiệm pin thường chỉ cho trang vẽ 30 khung hình/giây,
+ *  không được coi đó là máy yếu. */
 function measureFrame(now) {
   if (!LITE) return;
   const dt = now - gfx.last;
@@ -1852,7 +1873,7 @@ function measureFrame(now) {
   const avg = gfx.sum / gfx.n;
   gfx.n = 0;
   gfx.sum = 0;
-  if (avg > 36 && gfx.tier < GFX_TIERS.length - 1) applyTier(gfx.tier + 1);
+  if (avg > 42 && gfx.tier < GFX_TIERS.length - 1) applyTier(gfx.tier + 1);
 }
 
 function animate(now) {
@@ -1932,6 +1953,13 @@ for (const ev of ['pointerdown', 'pointerup', 'click', 'input', 'change', 'keydo
 // quay lại trang sau khi chuyển ứng dụng: một số điện thoại xoá hình trên khung vẽ
 for (const ev of ['pageshow', 'focus']) window.addEventListener(ev, () => requestRender(4));
 document.addEventListener('visibilitychange', () => requestRender(4));
+// Điện thoại hay thu hồi bộ nhớ đồ hoạ khi trang nằm nền (chuyển ứng dụng, tắt màn hình, thiếu bộ nhớ). Lúc được cấp lại,
+// three tự nạp lại mô hình từ dữ liệu gốc; khối gộp và bóng đổ phải dựng lại ở đây, rồi vẽ lại.
+canvas.addEventListener('webglcontextrestored', () => {
+  refillBatch();
+  shadowDirty = true;
+  requestRender(6);
+});
 
 // Nút đổi chế độ đồ hoạ (phải nạp lại trang vì bóng đổ và nét cạnh được dựng lúc nạp mô hình)
 {

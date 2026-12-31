@@ -5,6 +5,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- PHẢI đứng trước mọi <link rel="modulepreload"> và <script type="module">. Các tệp của three gọi nhau bằng tên "three";
+       nếu trình duyệt đọc chúng (tải trước, có sẵn trong bộ nhớ đệm) khi chưa gặp bảng này thì tên đó không tìm ra,
+       bảng đặt sau cũng không cứu được, và trang đứng mãi ở màn hình nạp. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script>
+    // Trang không khởi động được (tệp tải lỗi, trình duyệt quá cũ): báo ngay trên màn hình nạp, không đứng im.
+    (function () {
+      function fail(e) {
+        var t = e && e.target;
+        if (t && t !== window && t.tagName !== 'SCRIPT') return; // ảnh hỏng không làm trang ngừng chạy
+        var box = document.getElementById('loadingOverlay');
+        if (!box || box.classList.contains('fade-out') || box.classList.contains('failed')) return;
+        box.classList.add('failed');
+        var s = document.getElementById('loadingStatus');
+        s.textContent = 'Không nạp được mô hình. Chạm vào đây để tải lại trang.';
+        s.onclick = function () { location.reload(); };
+      }
+      window.addEventListener('error', fail, true);
+      window.addEventListener('unhandledrejection', fail);
+    })();
+  </script>
   <meta name="theme-color" content="#1a1a1c" />
   <!-- ghim trang ra màn hình chính của điện thoại thì mở toàn màn hình, không còn thanh của trình duyệt -->
   <meta name="mobile-web-app-capable" content="yes" />
@@ -16,7 +44,7 @@
   <link rel="icon" type="image/png" href="./assets/images/favicon.png?v=bitdoc7" />
   <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png?v=bitdoc7" />
   <title>Mô hình minh họa và hướng dẫn quy trình lắp ghép nhà bít đốc 5 gian · Di Sản Số</title>
-  <link rel="stylesheet" href="./styles.css?v=bitdoc13" />
+  <link rel="stylesheet" href="./styles.css?v=bitdoc14" />
   <!-- Tải song song ngay từ đầu: mô hình, bảng thông tin và các mô-đun, không chờ app.js chạy mới bắt đầu tải.
        Địa chỉ (kể cả ?v=…) phải trùng với chỗ app.js gọi; danh sách three lấy từ: node scripts/build_static.mjs --preload -->
   <link rel="preload" as="fetch" crossorigin href="./assets/models/nha-bit-doc-5-gian.glb.gz?v=bitdoc7" />
@@ -36,14 +64,6 @@
   <link rel="modulepreload" href="./vendor/three/examples/jsm/utils/BufferGeometryUtils.js" />
   <link rel="modulepreload" href="./assembly.js?v=bitdoc7" />
   <link rel="modulepreload" href="./part-names.js" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "./vendor/three/build/three.module.js",
-        "three/addons/": "./vendor/three/examples/jsm/"
-      }
-    }
-  </script>
 </head>
 <body>
   <!-- Loading Overlay -->
@@ -345,6 +365,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=bitdoc12"></script>
+  <script type="module" src="./app.js?v=bitdoc13"></script>
 </body>
 </html>
